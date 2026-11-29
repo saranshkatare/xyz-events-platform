@@ -68,9 +68,18 @@ public class ApplicationDbContext : IdentityDbContext<AppIdentityUser, AppIdenti
                 .HasConversion<int>()
                 .IsRequired();
 
-            b.Property(e => e.RowVersion)
-                .IsRowVersion()
-                .IsConcurrencyToken();
+            if (Database.IsSqlServer())
+            {
+                b.Property(e => e.RowVersion)
+                    .IsRowVersion()
+                    .IsConcurrencyToken();
+            }
+            else
+            {
+                b.Property(e => e.RowVersion)
+                    .IsConcurrencyToken()
+                    .ValueGeneratedNever();
+            }
 
             b.HasOne<AppIdentityUser>()
                 .WithMany()
@@ -166,5 +175,31 @@ public class ApplicationDbContext : IdentityDbContext<AppIdentityUser, AppIdenti
             b.Property(s => s.Description)
                 .HasMaxLength(500);
         });
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        UpdateSqliteRowVersions();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    public override int SaveChanges()
+    {
+        UpdateSqliteRowVersions();
+        return base.SaveChanges();
+    }
+
+    private void UpdateSqliteRowVersions()
+    {
+        if (Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            var entries = ChangeTracker.Entries<Event>()
+                .Where(e => e.State == EntityState.Added || e.State == EntityState.Modified);
+
+            foreach (var entry in entries)
+            {
+                entry.Entity.RowVersion = Guid.NewGuid().ToByteArray();
+            }
+        }
     }
 }

@@ -19,10 +19,23 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection") 
-            ?? "Server=(localdb)\\mssqllocaldb;Database=XyzEventsDb;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
+            ?? "Data Source=XyzEvents.db";
 
-        services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseSqlServer(connectionString, b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
+        var dbProvider = configuration["DatabaseProvider"];
+        bool useSqlite = string.Equals(dbProvider, "Sqlite", StringComparison.OrdinalIgnoreCase)
+            || connectionString.Contains(".db", StringComparison.OrdinalIgnoreCase)
+            || (connectionString.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase) && !connectionString.Contains("Initial Catalog", StringComparison.OrdinalIgnoreCase) && !connectionString.Contains("Database=", StringComparison.OrdinalIgnoreCase));
+
+        if (useSqlite)
+        {
+            services.AddDbContext<ApplicationDbContext>(options =>
+                options.UseSqlite(connectionString, b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
+        }
+        else
+        {
+            services.AddDbContext<ApplicationDbContext>(options =>
+                options.UseSqlServer(connectionString, b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
+        }
 
         services.AddIdentity<AppIdentityUser, AppIdentityRole>(options =>
         {

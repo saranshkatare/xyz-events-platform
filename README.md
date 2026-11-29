@@ -9,8 +9,10 @@ XYZ Events Platform is an individual capstone project built for the Wipro COE .N
 - Backend API: ASP.NET Core Web API (.NET 8 LTS) using Clean Architecture (Domain, Application, Infrastructure, API).
 - Authentication: ASP.NET Core Identity with HMAC-SHA256 JWT access tokens and secure refresh token rotation.
 - Role-Based Access Control: SuperAdmin, EventOrganiser, and Participant roles with resource ownership validation.
-- Database and ORM: Entity Framework Core with SQL Server / Azure SQL, Repository and Unit of Work pattern, and Code-First Migrations.
-- Database Integrity: Unique filtered index on active bookings and rowversion optimistic concurrency tokens on event records.
+- Database and ORM: Entity Framework Core with dual-provider architecture:
+  - Local Development: Zero-configuration SQLite (`Data Source=XyzEvents.db`), enabling immediate local execution without requiring SQL Server LocalDB installation.
+  - Production / Cloud: Azure SQL / Microsoft SQL Server with Repository and Unit of Work pattern and Code-First Migrations.
+- Database Integrity: Unique filtered index on active bookings and optimistic concurrency tokens on event records.
 - Frontend SPA: React 18, TypeScript, Vite, and Tailwind CSS.
 - Testing Suite: xUnit, Moq, and FluentAssertions covering lifecycle rules, duplicate prevention, and waitlist promotion.
 - CI/CD: GitHub Actions workflows for pull request validation and main branch automated deployment.
@@ -46,7 +48,7 @@ xyz-events-platform/
 
 - .NET 8.0 SDK
 - Node.js (v20+) and npm
-- SQL Server (LocalDB, Express, or Docker instance)
+- Optional for production: Microsoft SQL Server or Azure SQL Database (SQLite is configured by default for zero-config local development)
 
 ### 1. Backend Configuration
 
@@ -67,9 +69,10 @@ xyz-events-platform/
    ```powershell
    dotnet run --project src/XyzEvents.API
    ```
-   The API will listen on `http://localhost:5000` (or `https://localhost:7001`).
-   Access Swagger UI at `http://localhost:5000/swagger`.
-   Access Health Check at `http://localhost:5000/health`.
+   The API will listen on `http://localhost:5000`.
+   - Access the React Single Page Application directly at `http://localhost:5000`.
+   - Access Swagger UI at `http://localhost:5000/swagger`.
+   - Access Health Check at `http://localhost:5000/health`.
 
 ### 2. Frontend SPA Setup
 
