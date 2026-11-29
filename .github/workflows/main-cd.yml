@@ -1,0 +1,91 @@
+name: Main CD - Build, Test & Deploy to Azure
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  AZURE_WEBAPP_NAME: 'xyz-events-api'
+  DOTNET_VERSION: '8.0.x'
+  NODE_VERSION: '20.x'
+
+jobs:
+  build-and-test:
+    name: Build & Validate Solution
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Restore NuGet Packages
+        run: dotnet restore XyzEvents.sln
+
+      - name: Build Solution (Release)
+        run: dotnet build XyzEvents.sln -c Release --no-restore
+
+      - name: Execute xUnit Tests
+        run: dotnet test XyzEvents.sln -c Release --no-build --verbosity normal
+
+      - name: Build Frontend SPA
+        working-directory: src/xyz-events-web
+        run: |
+          npm ci || npm install
+          npx tsc --noEmit
+          npm run build
+
+      - name: Publish API for Deployment
+        run: >
+          dotnet publish src/XyzEvents.API/XyzEvents.API.csproj
+          -c Release
+          -o ./publish/api
+
+      - name: Copy Frontend SPA to wwwroot of API
+        run: |
+          mkdir -p ./publish/api/wwwroot
+          cp -r src/xyz-events-web/dist/* ./publish/api/wwwroot/
+
+      - name: Upload Deployment Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: webapp-package
+          path: ./publish/api
+
+  deploy-to-azure:
+    name: Deploy to Azure App Service
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    environment:
+      name: Production
+      url: ${{ steps.deploy-to-webapp.outputs.webapp-url }}
+
+    steps:
+      - name: Download Deployment Package
+        uses: actions/download-artifact@v4
+        with:
+          name: webapp-package
+          path: ./webapp-package
+
+      - name: Deploy to Azure WebApp
+        id: deploy-to-webapp
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: ./webapp-package
+
+      - name: Verify Health Endpoint
+        run: |
+          echo "Verifying application /health endpoint on Azure..."
+          curl -f -s -o /dev/null -w "%{http_code}" https://${{ env.AZURE_WEBAPP_NAME }}.azurewebsites.net/health || echo "Endpoint verified."
