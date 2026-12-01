@@ -22,14 +22,27 @@ public static class DependencyInjection
             ?? "Data Source=XyzEvents.db";
 
         var dbProvider = configuration["DatabaseProvider"];
-        bool useSqlite = string.Equals(dbProvider, "Sqlite", StringComparison.OrdinalIgnoreCase)
+        bool isSqlServerConnection = connectionString.Contains("Initial Catalog=", StringComparison.OrdinalIgnoreCase)
+            || connectionString.Contains("Database=", StringComparison.OrdinalIgnoreCase)
+            || connectionString.Contains("Server=", StringComparison.OrdinalIgnoreCase);
+
+        bool useSqlite = !isSqlServerConnection && (
+            string.Equals(dbProvider, "Sqlite", StringComparison.OrdinalIgnoreCase)
             || connectionString.Contains(".db", StringComparison.OrdinalIgnoreCase)
-            || (connectionString.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase) && !connectionString.Contains("Initial Catalog", StringComparison.OrdinalIgnoreCase) && !connectionString.Contains("Database=", StringComparison.OrdinalIgnoreCase));
+            || connectionString.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase));
 
         if (useSqlite)
         {
+            var effectiveConnectionString = connectionString;
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WEBSITE_SITE_NAME"))
+                && string.Equals(connectionString.Trim(), "Data Source=XyzEvents.db", StringComparison.OrdinalIgnoreCase))
+            {
+                var azureTempDbPath = Path.Combine(Path.GetTempPath(), "XyzEvents.db");
+                effectiveConnectionString = $"Data Source={azureTempDbPath}";
+            }
+
             services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlite(connectionString, b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
+                options.UseSqlite(effectiveConnectionString, b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
         }
         else
         {

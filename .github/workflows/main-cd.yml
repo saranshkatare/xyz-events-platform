@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 env:
-  AZURE_WEBAPP_NAME: 'xyz-events-api'
+  AZURE_WEBAPP_NAME: 'saransh-xyzevents-api'
   DOTNET_VERSION: '8.0.x'
   NODE_VERSION: '20.x'
 
@@ -49,6 +49,8 @@ jobs:
         run: >
           dotnet publish src/XyzEvents.API/XyzEvents.API.csproj
           -c Release
+          -r win-x64
+          --self-contained true
           -o ./publish/api
 
       - name: Copy Frontend SPA to wwwroot of API
