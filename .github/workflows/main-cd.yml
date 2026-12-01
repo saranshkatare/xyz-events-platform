@@ -49,7 +49,7 @@ jobs:
         run: >
           dotnet publish src/XyzEvents.API/XyzEvents.API.csproj
           -c Release
-          -r win-x64
+          -r win-x86
           --self-contained true
           -o ./publish/api
 
