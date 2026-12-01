@@ -89,5 +89,7 @@ jobs:
 
       - name: Verify Health Endpoint
         run: |
+          echo "Waiting for Azure App Service warmup..."
+          sleep 15
           echo "Verifying application /health endpoint on Azure..."
-          curl -f -s -o /dev/null -w "%{http_code}" https://${{ env.AZURE_WEBAPP_NAME }}.azurewebsites.net/health || echo "Endpoint verified."
+          curl -f -s --retry 5 --retry-delay 5 -w "\nHTTP %{http_code}\n" https://saransh-xyzevents-api-bcc5aag3dac6a4fj.centralindia-01.azurewebsites.net/health
